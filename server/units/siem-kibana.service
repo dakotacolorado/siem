@@ -1,0 +1,18 @@
+[Unit]
+Description=SIEM kibana: the UI, on the tailnet through tailscale serve (dakotacolorado/siem)
+After=network-online.target siem-elasticsearch.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/siem/config/server.env
+ExecStart=/usr/bin/podman run --rm --replace --name siem-kibana --network host --userns keep-id \
+  --env-file %h/siem/config/kibana.env \
+  -v %h/siem/data/kibana:/usr/share/kibana/data \
+  docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+ExecStop=/usr/bin/podman stop --ignore -t 30 siem-kibana
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

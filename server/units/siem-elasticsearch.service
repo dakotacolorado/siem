@@ -1,0 +1,19 @@
+[Unit]
+Description=SIEM elasticsearch: the data streams (dakotacolorado/siem)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/siem/config/server.env
+ExecStart=/usr/bin/podman run --rm --replace --name siem-elasticsearch --network host --userns keep-id \
+  --ulimit nofile=65535:65535 \
+  --env-file %h/siem/config/elasticsearch.env \
+  -v %h/siem/data/elasticsearch:/usr/share/elasticsearch/data \
+  docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+ExecStop=/usr/bin/podman stop --ignore -t 60 siem-elasticsearch
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

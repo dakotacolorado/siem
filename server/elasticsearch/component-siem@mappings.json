@@ -1,0 +1,39 @@
+{
+  "_meta": {"managed_by": "dakotacolorado/siem", "description": "Fields the pipeline adds on top of ECS (ecs@mappings). v0: refine per stream over time."},
+  "template": {
+    "mappings": {
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "message": {"type": "match_only_text"},
+        "siem": {
+          "properties": {
+            "host": {"type": "keyword"},
+            "env": {"type": "keyword"},
+            "app": {"type": "keyword"},
+            "stream": {"type": "keyword"},
+            "ingested_at": {"type": "date"}
+          }
+        },
+        "kafka": {
+          "properties": {
+            "topic": {"type": "keyword"},
+            "partition": {"type": "integer"},
+            "offset": {"type": "long"}
+          }
+        },
+        "app": {
+          "properties": {
+            "json": {"type": "flattened"}
+          }
+        },
+        "journald": {"type": "flattened"},
+        "auditd": {
+          "properties": {
+            "data": {"type": "flattened"},
+            "paths": {"type": "flattened"}
+          }
+        }
+      }
+    }
+  }
+}

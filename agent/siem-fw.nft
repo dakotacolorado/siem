@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# Firewall log for the SIEM: logs (never drops) new inbound connections and
+# invalid packets, rate-limited, as kernel lines prefixed SIEM-FW-*. Its own
+# table, so it leaves the host's other rules (Tailscale's, podman's) alone.
+table inet siem_fw
+delete table inet siem_fw
+table inet siem_fw {
+  chain input {
+    type filter hook input priority filter + 10; policy accept;
+    iifname "lo" return
+    ct state invalid limit rate 5/second burst 20 packets log prefix "SIEM-FW-INVALID: " level info
+    ct state new limit rate 20/second burst 50 packets log prefix "SIEM-FW-IN: " level info
+  }
+  chain forward {
+    type filter hook forward priority filter + 10; policy accept;
+    ct state new limit rate 20/second burst 50 packets log prefix "SIEM-FW-FWD: " level info
+  }
+}

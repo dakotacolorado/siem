@@ -1,0 +1,50 @@
+# Example deployment config. The real one lives in a private repo
+# (SIEM_CONFIG_REPO, default dakotacolorado/siem-config) as siem.toml, so host
+# names, tailnet names and the apps each host runs stay out of this repo.
+
+[server]
+# SSH / MagicDNS name of the host that runs Kafka, Elasticsearch and Kibana.
+host = "siem-server"
+# Its full tailnet name: Kibana is served at https://<fqdn>:<kibana_port>, and
+# Kafka is advertised to remote agents as <fqdn>:<kafka_port>.
+tailnet_fqdn = "siem-server.example.ts.net"
+kibana_port = 8460
+kafka_port = 9094
+# Days a backing index is kept before ILM deletes it.
+retention_days = 30
+# Hours Kafka keeps events (replay window for the indexer).
+kafka_retention_hours = 72
+
+# One [apps.<name>] per application whose logs are collected; `match` is a
+# journald match (FIELD=value) selecting that app's lines.
+[apps.web]
+match = "CONTAINER_NAME=web"
+
+[apps.worker]
+match = "_SYSTEMD_USER_UNIT=worker.service"
+
+# Every host in the fleet that runs agents. `local = true` for the server
+# itself; others are reached over SSH as `ssh_user` (default: the deploy user).
+[[hosts]]
+name = "siem-server"
+env = "prod"
+local = true
+apps = ["web", "worker"]
+
+[[hosts]]
+name = "edge-1"
+env = "beta"
+apps = ["web"]
+
+# SIEM users (Elasticsearch native realm). Roles: siem_admin, siem_analyst.
+# A password is generated when a user is created and kept on the server in
+# ~/siem/secrets/users/<username>; a managed user removed here is deleted.
+[[users]]
+username = "admin"
+full_name = "SIEM Admin"
+roles = ["siem_admin"]
+
+[[users]]
+username = "analyst"
+full_name = "SOC Analyst"
+roles = ["siem_analyst"]

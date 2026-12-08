@@ -1,0 +1,156 @@
+# `vector test vector.yaml tests.yaml`: how classify.vrl routes and parses.
+tests:
+  - name: packetbeat flow -> fleet.flow
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields:
+          topic: fleet.network
+          partition: 0
+          offset: 7
+          type: flow
+          siem.host: h1
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "fleet.flow")
+              assert_eq!(.siem.event_id, "fleet.network-0-7")
+              assert_eq!(.kafka.topic, "fleet.network")
+              assert!(!exists(.topic))
+
+  - name: packetbeat dns -> fleet.dns
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields: {topic: fleet.network, partition: 0, offset: 1, type: dns}
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: assert_eq!(.siem.stream, "fleet.dns")
+
+  - name: auditd exec -> fleet.process
+    inputs:
+      - insert_at: classify
+        type: vrl
+        source: |
+          . = {"topic": "fleet.audit", "partition": 0, "offset": 2, "tags": ["exec"],
+               "event": {"module": "auditd", "category": ["process"]},
+               "process": {"args": ["id"]}, "user": {"name": "alice"}}
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: assert_eq!(.siem.stream, "fleet.process")
+
+  - name: auditd service start is dropped
+    inputs:
+      - insert_at: classify
+        type: vrl
+        source: |
+          . = {"topic": "fleet.audit", "partition": 0, "offset": 3,
+               "event": {"module": "auditd", "category": ["process"], "action": "started-service"}}
+    no_outputs_from: [classify]
+
+  - name: auditbeat login -> fleet.access
+    inputs:
+      - insert_at: classify
+        type: vrl
+        source: |
+          . = {"topic": "fleet.audit", "partition": 0, "offset": 4, "event": {"dataset": "login"}}
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: assert_eq!(.siem.stream, "fleet.access")
+
+  - name: firewall kernel line -> fleet.firewall, parsed
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields:
+          topic: fleet.system
+          partition: 0
+          offset: 5
+          message: "SIEM-FW-IN: IN=wlp2s0 OUT= MAC=aa SRC=192.168.1.5 DST=192.168.1.74 LEN=60 TTL=64 PROTO=TCP SPT=51234 DPT=22 WINDOW=64240 SYN URGP=0"
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "fleet.firewall")
+              assert_eq!(.source.ip, "192.168.1.5")
+              assert_eq!(.destination.port, 22)
+              assert_eq!(.network.transport, "tcp")
+              assert_eq!(.event.action, "siem-fw-in")
+
+  - name: tailscale ssh login -> fleet.access, parsed
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields:
+          topic: fleet.system
+          partition: 0
+          offset: 6
+          syslog.identifier: tailscaled
+          message: "audit: SSH login: user=alice uid=1000 from=100.64.0.9 ts_user=alice@example.com node=mac.example.ts.net."
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "fleet.access")
+              assert_eq!(.event.action, "ssh-login")
+              assert_eq!(.user.name, "alice")
+              assert_eq!(.source.ip, "100.64.0.9")
+              assert_eq!(.source.domain, "mac.example.ts.net")
+              assert_eq!(.tailscale.user, "alice@example.com")
+
+  - name: other tailscaled lines are dropped
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields: {topic: fleet.system, partition: 0, offset: 8, syslog.identifier: tailscaled, message: "netmap: updated"}
+    no_outputs_from: [classify]
+
+  - name: sudo -> fleet.access, parsed
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields:
+          topic: fleet.system
+          partition: 0
+          offset: 9
+          syslog.identifier: sudo
+          message: "  alice : TTY=pts/1 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id -u"
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "fleet.access")
+              assert_eq!(.user.name, "alice")
+              assert_eq!(.user.effective.name, "root")
+              assert_eq!(.process.command_line, "/usr/bin/id -u")
+
+  - name: app log -> app.<app>, JSON lifted
+    inputs:
+      - insert_at: classify
+        type: log
+        log_fields:
+          topic: app.logs
+          partition: 0
+          offset: 10
+          fields.app: waypoint
+          message: '{"level":"info","msg":"listening"}'
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "app.waypoint")
+              assert_eq!(.service.name, "waypoint")
+              assert_eq!(.app.json.msg, "listening")
+              assert!(!exists(.fields))

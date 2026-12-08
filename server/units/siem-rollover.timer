@@ -1,0 +1,9 @@
+[Unit]
+Description=SIEM: one backing index per day, rolled at 00:00 UTC (dakotacolorado/siem)
+
+[Timer]
+OnCalendar=*-*-* 00:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=SIEM indexer: Kafka to Elasticsearch data streams, by Vector (dakotacolorado/siem)
+After=network-online.target siem-kafka.service siem-elasticsearch.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/siem/config/server.env
+ExecStart=/usr/bin/podman run --rm --replace --name siem-indexer --network host --userns keep-id \
+  --env-file %h/siem/config/vector.env \
+  -v %h/siem/current/server/vector:/etc/vector:ro \
+  -v %h/siem/secrets/siem_ingest:/run/secrets/siem_ingest:ro \
+  -v %h/siem/data/vector:/var/lib/vector \
+  ${VECTOR_IMAGE} --config /etc/vector/vector.yaml
+ExecStop=/usr/bin/podman stop --ignore -t 30 siem-indexer
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

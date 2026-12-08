@@ -1,0 +1,149 @@
+# Decide each event's data stream (.siem.stream -> index siem-<stream>) and
+# lift what v0 knows how to parse into ECS fields. Events of no interest abort
+# (and are dropped).
+#
+#   fleet.network  packetbeat   type flow -> fleet.flow, dns -> fleet.dns
+#   fleet.audit    auditbeat    rule key exec -> fleet.process;
+#                               logins, identity changes -> fleet.access
+#   fleet.system   filebeat     SIEM-FW kernel lines -> fleet.firewall;
+#                               tailscaled SSH, sudo, su, logind -> fleet.access
+#   app.logs       filebeat     -> app.<app>
+
+topic = string(.topic) ?? ""
+.kafka = {"topic": topic, "partition": .partition, "offset": .offset}
+.siem.event_id = topic + "-" + (to_string(.partition) ?? "") + "-" + (to_string(.offset) ?? "")
+del(.topic)
+del(.partition)
+del(.offset)
+del(.message_key)
+del(.headers)
+del(.timestamp)
+del(.source_type)
+del(."@metadata")
+.siem.ingested_at = now()
+if exists(.fields.app) {
+  .siem.app = .fields.app
+}
+del(.fields)
+
+stream = ""
+msg = string(.message) ?? ""
+
+if topic == "fleet.network" {
+  t = string(.type) ?? ""
+  if t == "flow" {
+    stream = "fleet.flow"
+  } else if t == "dns" {
+    stream = "fleet.dns"
+  } else {
+    stream = "fleet.network"
+  }
+
+} else if topic == "fleet.audit" {
+  tags = array(.tags) ?? []
+  dataset = string(.event.dataset) ?? ""
+  cats = array(.event.category) ?? []
+  if includes(tags, "exec") {
+    stream = "fleet.process"
+  } else if dataset == "login" || includes(tags, "identity") || includes(cats, "authentication") || includes(cats, "session") || includes(cats, "iam") {
+    stream = "fleet.access"
+  } else {
+    abort
+  }
+
+} else if topic == "fleet.system" {
+  ident = string(.syslog.identifier) ?? string(.process.name) ?? ""
+  if contains(msg, "SIEM-FW-") {
+    # e.g. SIEM-FW-IN: IN=wlp2s0 OUT= MAC=.. SRC=192.168.1.5 DST=192.168.1.74 LEN=60 .. PROTO=TCP SPT=51234 DPT=22 ..
+    stream = "fleet.firewall"
+    m = parse_regex(msg, r'(?P<rule>SIEM-FW-[A-Z]+): (?P<rest>.*)') ?? {}
+    rule = string(m.rule) ?? "SIEM-FW"
+    kv = parse_key_value(string(m.rest) ?? "", field_delimiter: " ", key_value_delimiter: "=") ?? {}
+    .event.kind = "event"
+    .event.category = ["network"]
+    .event.type = ["connection", "allowed"]
+    .event.action = downcase(rule)
+    .rule.name = rule
+    .observer.ingress.interface.name = kv.IN
+    .source.ip = kv.SRC
+    .destination.ip = kv.DST
+    .network.transport = downcase(string(kv.PROTO) ?? "")
+    .source.port = to_int(kv.SPT) ?? null
+    .destination.port = to_int(kv.DPT) ?? null
+  } else if ident == "tailscaled" {
+    if !contains(msg, "ssh", case_sensitive: false) {
+      abort
+    }
+    stream = "fleet.access"
+    .event.kind = "event"
+    .event.category = ["authentication"]
+    login, err = parse_regex(msg, r'audit: SSH login: user=(?P<user>\S+) uid=(?P<uid>\d+) from=(?P<from>\S+) ts_user=(?P<ts_user>\S+) node=(?P<node>\S+)')
+    if err == null {
+      .event.action = "ssh-login"
+      .event.category = ["authentication", "session"]
+      .event.type = ["start"]
+      .event.outcome = "success"
+      .user.name = login.user
+      .user.id = login.uid
+      .source.ip = login.from
+      .source.domain = replace(string(login.node) ?? "", r'\.$', "")
+      .tailscale.user = login.ts_user
+    } else if contains(msg, "access granted") {
+      .event.action = "ssh-access-granted"
+      .event.outcome = "success"
+    } else if contains(msg, "denied") || contains(msg, "rejected") {
+      .event.action = "ssh-access-denied"
+      .event.outcome = "failure"
+    } else {
+      .event.action = "ssh"
+    }
+  } else {
+    stream = "fleet.access"
+    .event.kind = "event"
+    if ident == "sudo" {
+      # "  alice : TTY=pts/1 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id"
+      s, err = parse_regex(msg, r'^\s*(?P<user>\S+) : .*?USER=(?P<runas>\S+) ; COMMAND=(?P<cmd>.*)$')
+      if err == null {
+        .event.action = "sudo"
+        .event.category = ["process", "iam"]
+        .user.name = s.user
+        .user.effective.name = s.runas
+        .process.command_line = s.cmd
+      } else {
+        .event.action = "sudo-session"
+        .event.category = ["session"]
+      }
+    } else if ident == "systemd-logind" {
+      .event.category = ["session"]
+      l, err = parse_regex(msg, r'New session (?P<session>\S+) of user (?P<user>[^.\s]+)')
+      if err == null {
+        .event.action = "session-opened"
+        .user.name = l.user
+        .session.id = l.session
+      } else if contains(msg, "Removed session") {
+        .event.action = "session-closed"
+      } else {
+        .event.action = "logind"
+      }
+    } else {
+      .event.category = ["authentication"]
+      .event.action = ident
+    }
+  }
+
+} else if topic == "app.logs" {
+  app = string(.siem.app) ?? "unknown"
+  stream = "app." + app
+  .service.name = app
+  if starts_with(msg, "{") {
+    j, err = parse_json(msg)
+    if err == null && is_object(j) {
+      .app.json = j
+    }
+  }
+
+} else {
+  abort
+}
+
+.siem.stream = stream

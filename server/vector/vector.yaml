@@ -1,0 +1,61 @@
+# The indexer: Kafka -> classify -> Elasticsearch data streams.
+#
+# Agents publish by source (topics fleet.network, fleet.audit, fleet.system,
+# app.logs); this decides each event's data stream, so the stream layout can
+# change here without touching a host. Kafka is the buffer: the sink
+# acknowledges each batch only once Elasticsearch has it, and offsets are
+# committed after that, so a stopped indexer or Elasticsearch loses nothing
+# within Kafka's retention.
+data_dir: /var/lib/vector
+
+api:
+  enabled: false
+
+# The ingest user's password: /run/secrets/siem_ingest, from ~/siem/secrets.
+secret:
+  local:
+    type: directory
+    path: /run/secrets
+    remove_trailing_whitespace: true
+
+sources:
+  kafka:
+    type: kafka
+    bootstrap_servers: "127.0.0.1:9092"
+    group_id: siem-indexer
+    topics: ["fleet.network", "fleet.audit", "fleet.system", "app.logs"]
+    auto_offset_reset: earliest
+    decoding:
+      codec: json
+    acknowledgements:
+      enabled: true
+
+transforms:
+  classify:
+    type: remap
+    inputs: [kafka]
+    drop_on_abort: true
+    file: /etc/vector/classify.vrl
+
+sinks:
+  elasticsearch:
+    type: elasticsearch
+    inputs: [classify]
+    endpoints: ["http://127.0.0.1:9200"]
+    api_version: v8
+    mode: bulk
+    bulk:
+      action: create
+      index: "siem-{{ siem.stream }}"
+    # topic-partition-offset: a replayed event overwrites nothing and is not
+    # indexed twice into the same backing index.
+    id_key: siem.event_id
+    auth:
+      strategy: basic
+      user: siem_ingest
+      password: "SECRET[local.siem_ingest]"
+    batch:
+      max_events: 2000
+      timeout_secs: 2
+    acknowledgements:
+      enabled: true

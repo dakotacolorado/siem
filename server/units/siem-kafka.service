@@ -1,0 +1,18 @@
+[Unit]
+Description=SIEM kafka: the event streams agents publish to (dakotacolorado/siem)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/siem/config/server.env
+ExecStart=/usr/bin/podman run --rm --replace --name siem-kafka --network host --userns keep-id \
+  --env-file %h/siem/config/kafka.env \
+  -v %h/siem/data/kafka:/var/lib/kafka/data \
+  ${KAFKA_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore -t 30 siem-kafka
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

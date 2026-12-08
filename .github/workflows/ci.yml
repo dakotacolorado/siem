@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: render tests
+        run: python -m unittest discover -s tests -v
+      - name: shell syntax
+        run: for f in deploy/*.sh agent/install.sh; do sh -n "$f"; done
+      - name: indexer (vector test)
+        run: |
+          . ./versions.env
+          mkdir -p /tmp/s && echo test >/tmp/s/siem_ingest
+          docker run --rm -v "$PWD/server/vector:/etc/vector:ro" -v /tmp/s:/run/secrets:ro \
+            "$VECTOR_IMAGE" test /etc/vector/vector.yaml /etc/vector/tests.yaml

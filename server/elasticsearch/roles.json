@@ -1,0 +1,22 @@
+{
+  "siem_admin": {
+    "description": "Runs the SIEM: every SIEM data stream, its ILM and templates, and all of Kibana.",
+    "cluster": ["monitor", "manage_ilm", "manage_index_templates", "manage_pipeline"],
+    "indices": [{"names": ["siem-*", ".ds-siem-*"], "privileges": ["all"]}],
+    "applications": [{"application": "kibana-.kibana", "privileges": ["all"], "resources": ["*"]}],
+    "metadata": {"managed_by": "dakotacolorado/siem"}
+  },
+  "siem_analyst": {
+    "description": "Investigates: reads every SIEM data stream; read-only Kibana.",
+    "cluster": ["monitor"],
+    "indices": [{"names": ["siem-*", ".ds-siem-*"], "privileges": ["read", "view_index_metadata"]}],
+    "applications": [{"application": "kibana-.kibana", "privileges": ["read"], "resources": ["*"]}],
+    "metadata": {"managed_by": "dakotacolorado/siem"}
+  },
+  "siem_ingest": {
+    "description": "The indexer: appends to SIEM data streams, creating them on first write.",
+    "cluster": ["monitor"],
+    "indices": [{"names": ["siem-*"], "privileges": ["create_doc", "auto_configure", "view_index_metadata"]}],
+    "metadata": {"managed_by": "dakotacolorado/siem"}
+  }
+}

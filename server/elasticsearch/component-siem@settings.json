@@ -1,0 +1,14 @@
+{
+  "_meta": {"managed_by": "dakotacolorado/siem"},
+  "template": {
+    "settings": {
+      "index.number_of_shards": 1,
+      "index.number_of_replicas": 0,
+      "index.lifecycle.name": "siem-daily",
+      "index.codec": "best_compression",
+      "index.mapping.total_fields.limit": 5000,
+      "index.mapping.ignore_malformed": true,
+      "index.refresh_interval": "5s"
+    }
+  }
+}

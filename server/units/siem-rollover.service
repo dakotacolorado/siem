@@ -1,0 +1,6 @@
+[Unit]
+Description=SIEM: roll every siem-* data stream to a new day's backing index (dakotacolorado/siem)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/siem/current/siem/bootstrap.py rollover --secrets %h/siem/secrets

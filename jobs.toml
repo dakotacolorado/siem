@@ -1,0 +1,16 @@
+# jobber's jobs. Both are host runs on the SIEM server (it lists this repo in
+# its jobber-host's host_runs), submitted at a commit of main:
+#   {"repo": "dakotacolorado/siem", "commit": "<sha>", "job": "deploy",
+#    "onHost": true, "requirements": {"host": "<server's jobber host>"}}
+
+[defaults]
+timeout = 1800    # seconds: a first deploy pulls ~2 GB of images
+
+# Deploy this commit with the private config at CONFIG_REF (arg; default main).
+[jobs.deploy]
+run = ["sh", "deploy/deploy.sh"]
+
+# The units' state and every data stream's indices and counts.
+[jobs.status]
+run = ["sh", "deploy/status.sh"]
+timeout = 120
