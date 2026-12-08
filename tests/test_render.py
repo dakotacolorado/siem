@@ -53,6 +53,8 @@ class RenderTest(unittest.TestCase):
         rules = ab["auditbeat.modules"][0]["audit_rules"]
         self.assertIn("-S execve,execveat", rules)
         self.assertIn("-k exec", rules)
+        # Tailscale SSH sessions have no login uid: their commands are kept by uid.
+        self.assertIn("-F auid=4294967295 -F uid>=1000", rules)
 
     def test_kafka_advertises_tailnet_name(self):
         env = (self.tmp / "server/kafka.env").read_text()

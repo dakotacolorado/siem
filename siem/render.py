@@ -194,6 +194,10 @@ AUDIT_RULES = """\
 -a always,exit -F arch=b32 -S execve,execveat -F auid>=1000 -F auid!=4294967295 -k exec
 ## Commands of direct root logins (sudo keeps the user's own auid, above).
 -a always,exit -F arch=b64 -S execve,execveat -F auid=0 -k exec
+## Commands of a user whose session sets no login uid: Tailscale SSH sessions
+## and user services. (Their sudo commands are in fleet.access, from sudo.)
+-a always,exit -F arch=b64 -S execve,execveat -F auid=4294967295 -F uid>=1000 -F uid!=65534 -k exec
+-a always,exit -F arch=b32 -S execve,execveat -F auid=4294967295 -F uid>=1000 -F uid!=65534 -k exec
 ## Changes to who can log in or escalate.
 -w /etc/passwd -p wa -k identity
 -w /etc/group -p wa -k identity
