@@ -49,6 +49,7 @@ for beat in filebeat packetbeat auditbeat; do
   "$beat" test config -c "$conf" --path.config "/etc/$beat" >/dev/null || { say "$beat: config rejected"; "$beat" test config -c "$conf" --path.config "/etc/$beat"; exit 1; }
   systemctl enable --quiet "$beat"
   if [ "$changed" = 1 ] || ! systemctl is-active --quiet "$beat"; then
+    systemctl reset-failed "$beat" 2>/dev/null || true
     systemctl restart "$beat"
     say "$beat restarted"
   else
@@ -64,7 +65,7 @@ systemctl enable --quiet siem-fw
 systemctl restart siem-fw
 say "firewall log table loaded"
 
-sleep 3
+sleep 10
 for beat in filebeat packetbeat auditbeat; do
   systemctl is-active --quiet "$beat" || { say "$beat is not running:"; journalctl -u "$beat" -n 20 --no-pager; exit 1; }
 done

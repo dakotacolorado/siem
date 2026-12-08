@@ -129,9 +129,8 @@ def _journald(id_: str, matches: list[str], topic: str, app: str | None = None,
         "type": "journald",
         "id": id_,
         "include_matches": {"match": matches},
-        # First start: the last day; after that, from where it stopped.
-        "seek": "cursor",
-        "cursor_seek_fallback": "since",
+        # First start: the last day; after that, from the cursor in its registry.
+        "seek": "since",
         "since": "-24h",
         "fields": fields,
     }
