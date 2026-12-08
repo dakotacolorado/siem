@@ -94,7 +94,7 @@ tests:
           topic: fleet.system
           partition: 0
           offset: 6
-          syslog.identifier: tailscaled
+          log.syslog.appname: tailscaled
           message: "audit: SSH login: user=alice uid=1000 from=100.64.0.9 ts_user=alice@example.com node=mac.example.ts.net."
     outputs:
       - extract_from: classify
@@ -112,7 +112,7 @@ tests:
     inputs:
       - insert_at: classify
         type: log
-        log_fields: {topic: fleet.system, partition: 0, offset: 8, syslog.identifier: tailscaled, message: "netmap: updated"}
+        log_fields: {topic: fleet.system, partition: 0, offset: 8, log.syslog.appname: tailscaled, message: "netmap: updated"}
     no_outputs_from: [classify]
 
   - name: sudo -> fleet.access, parsed
@@ -123,7 +123,7 @@ tests:
           topic: fleet.system
           partition: 0
           offset: 9
-          syslog.identifier: sudo
+          log.syslog.appname: sudo
           message: "  alice : TTY=pts/1 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id -u"
     outputs:
       - extract_from: classify

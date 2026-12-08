@@ -26,6 +26,7 @@ class RenderTest(unittest.TestCase):
     def test_agents_tsv(self):
         rows = [l.split("\t") for l in (self.tmp / "agents.tsv").read_text().splitlines()]
         self.assertEqual([r[:2] for r in rows], [["siem-server", "local"], ["edge-1", "ssh"]])
+        self.assertEqual(rows[1][3], "edge-1.example.ts.net")
 
     def test_local_agent_uses_loopback_remote_uses_tailnet(self):
         local = body(self.tmp / "agents/siem-server/packetbeat.yml")

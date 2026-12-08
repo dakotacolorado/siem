@@ -5,7 +5,7 @@ Writes, under OUT:
   agents/<host>/         each fleet host's agent bundle: the three Beats'
                          configs (YAML, written as JSON, which YAML reads)
                          and host.env
-  agents.tsv             one line per host: name, local|ssh, ssh user
+  agents.tsv             one line per host: name, local|ssh, ssh user, address
 
 stdlib only: it runs on the server with the system python3.
 """
@@ -317,6 +317,7 @@ def render(cfg: dict, versions: dict, secrets: dict, out: Path) -> None:
     for name, env in server_envs(cfg, versions, secrets).items():
         write_env(out / "server" / name, env)
 
+    tailnet = s["tailnet_fqdn"].split(".", 1)[1]
     lines = []
     for h in cfg["hosts"]:
         d = out / "agents" / h["name"]
@@ -326,7 +327,10 @@ def render(cfg: dict, versions: dict, secrets: dict, out: Path) -> None:
         write_yaml(d / "packetbeat.yml", packetbeat(h, bootstrap))
         write_yaml(d / "auditbeat.yml", auditbeat(h, bootstrap))
         write_env(d / "host.env", {"ELASTIC_VERSION": versions["ELASTIC_VERSION"], "SIEM_HOST": h["name"]})
-        lines.append(f"{h['name']}\t{'local' if h['local'] else 'ssh'}\t{h.get('ssh_user', '')}\n")
+        # SSH by the host's full tailnet name: a short name can resolve
+        # through the LAN's DNS instead, where Tailscale SSH is not listening.
+        address = h.get("address") or f"{h['name']}.{tailnet}"
+        lines.append(f"{h['name']}\t{'local' if h['local'] else 'ssh'}\t{h.get('ssh_user', '')}\t{address}\n")
     (out / "agents.tsv").write_text("".join(lines))
     (out / "topics.txt").write_text("".join(f"{t}\n" for t in TOPICS))
     (out / "users.json").write_text(json.dumps(cfg["users"], indent=2) + "\n")

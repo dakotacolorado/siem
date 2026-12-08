@@ -8,6 +8,8 @@ table inet siem_fw {
   chain input {
     type filter hook input priority filter + 10; policy accept;
     iifname "lo" return
+    # LAN chatter (mDNS, SSDP, broadcasts) is not a connection to this host.
+    pkttype { broadcast, multicast } return
     ct state invalid limit rate 5/second burst 20 packets log prefix "SIEM-FW-INVALID: " level info
     ct state new limit rate 20/second burst 50 packets log prefix "SIEM-FW-IN: " level info
   }

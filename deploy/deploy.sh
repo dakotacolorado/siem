@@ -146,7 +146,7 @@ $BOOT wait-kibana --timeout 600
 $BOOT kibana-setup
 
 step "agents"
-while IFS="$(printf '\t')" read -r host how user; do
+while IFS="$(printf '\t')" read -r host how user addr; do
   b=$WORK/agent-$host
   mkdir -p "$b/bundle"
   cp "$CUR"/agent/* "$b/"
@@ -154,16 +154,16 @@ while IFS="$(printf '\t')" read -r host how user; do
   if [ "$how" = local ]; then
     sudo -n sh "$b/install.sh" "$b/bundle" </dev/null
   else
-    target=${user:+$user@}$host
+    target=${user:+$user@}$addr
     tar -C "$b" -czf - . | ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new "$target" \
       'd=$(mktemp -d) && tar -xzf - -C "$d" && sudo -n sh "$d/install.sh" "$d/bundle"; rc=$?; rm -rf "$d"; exit $rc'
   fi
 done <"$R/agents.tsv"
 
 step "smoke: every remote host reaches Kibana over the tailnet"
-while IFS="$(printf '\t')" read -r host how user; do
+while IFS="$(printf '\t')" read -r host how user addr; do
   [ "$how" = local ] && continue
-  ssh -n -o BatchMode=yes "${user:+$user@}$host" \
+  ssh -n -o BatchMode=yes -o ConnectTimeout=15 "${user:+$user@}$addr" \
     "curl -s -o /dev/null -w '$host -> kibana: HTTP %{http_code}\n' https://$FQDN:$KIBANA_PORT/api/status" || true
 done <"$R/agents.tsv"
 

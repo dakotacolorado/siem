@@ -24,7 +24,8 @@ match = "CONTAINER_NAME=web"
 match = "_SYSTEMD_USER_UNIT=worker.service"
 
 # Every host in the fleet that runs agents. `local = true` for the server
-# itself; others are reached over SSH as `ssh_user` (default: the deploy user).
+# itself; others are reached over SSH as `ssh_user` (default: the deploy user)
+# at `address` (default: <name>.<the server's tailnet domain>).
 [[hosts]]
 name = "siem-server"
 env = "prod"

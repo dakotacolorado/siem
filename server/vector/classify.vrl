@@ -52,7 +52,8 @@ if topic == "fleet.network" {
   }
 
 } else if topic == "fleet.system" {
-  ident = string(.syslog.identifier) ?? string(.process.name) ?? ""
+  # Filebeat 9 journald puts SYSLOG_IDENTIFIER at log.syslog.appname.
+  ident = string(.log.syslog.appname) ?? string(.journald.process.name) ?? ""
   if contains(msg, "SIEM-FW-") {
     # e.g. SIEM-FW-IN: IN=wlp2s0 OUT= MAC=.. SRC=192.168.1.5 DST=192.168.1.74 LEN=60 .. PROTO=TCP SPT=51234 DPT=22 ..
     stream = "fleet.firewall"
