@@ -1,16 +1,26 @@
 {
-  "_meta": {"managed_by": "dakotacolorado/siem", "description": "One backing index per day (rolled at 00:00 UTC by siem-rollover.timer; max_age is the backstop), deleted after RETENTION_DAYS."},
   "policy": {
+    "_meta": {
+      "managed_by": "dakotacolorado/siem",
+      "description": "One backing index per day (rolled at 00:00 UTC by siem-rollover.timer; max_age is the backstop), deleted after RETENTION_DAYS."
+    },
     "phases": {
       "hot": {
         "actions": {
-          "rollover": {"max_age": "1d", "max_primary_shard_size": "20gb"},
-          "set_priority": {"priority": 100}
+          "rollover": {
+            "max_age": "1d",
+            "max_primary_shard_size": "20gb"
+          },
+          "set_priority": {
+            "priority": 100
+          }
         }
       },
       "delete": {
         "min_age": "${RETENTION_DAYS}d",
-        "actions": {"delete": {}}
+        "actions": {
+          "delete": {}
+        }
       }
     }
   }
