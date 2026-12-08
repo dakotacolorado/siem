@@ -28,7 +28,7 @@ reachable only on the tailnet, and each person signs in with their own account.
 | `siem-fleet.dns` | DNS queries and answers | Packetbeat DNS |
 | `siem-fleet.firewall` | new inbound/forwarded connections, invalid packets | netfilter `log` rules in `agent/siem-fw.nft`, parsed from kernel lines |
 | `siem-fleet.access` | Tailscale SSH logins (with the tailnet identity), sudo, logind sessions, logins (wtmp), changes to passwd/group/shadow/sudoers | Filebeat journald, Auditbeat |
-| `siem-fleet.process` | every `execve` by a logged-in user: `user.name` (who logged in, the auid), `user.effective.name`, `process.args`, cwd | Auditbeat auditd, rule key `exec` |
+| `siem-fleet.process` | every `execve` by a person: by login uid (`user.audit`, kept through `sudo`) for logged-in sessions, and by uid ≥ 1000 for sessions that set none (Tailscale SSH, user services); `user.name`, `process.args`, cwd, parent | Auditbeat auditd, rule key `exec` |
 | `siem-app.<app>` | each application's log lines, JSON lines lifted into `app.json` (flattened) | Filebeat journald, matched per app |
 
 Each stream is an Elasticsearch data stream with index templates `siem-fleet`
