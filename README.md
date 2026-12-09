@@ -58,6 +58,18 @@ config lists them, and each deploy reconciles them:
 |---|---|
 | `siem_admin` | everything on `siem-*`, its ILM and templates; all of Kibana |
 | `siem_analyst` | read every `siem-*` stream; Kibana read-only |
+| `jobber_product` | **index-level:** only `siem-app.jobber` and `siem-app.jobber-host`, every document and field; Kibana read-only |
+| `jobber_ssh_support` | **document- and field-level:** jobber's streams, only the runner's lines (`siem.app: jobber-host`) and only `@timestamp`, `message`, `service.name`, `siem.*`; `siem-fleet.access`, only SSH events (`event.action: ssh*`) and only `@timestamp`, `event.*` (action, outcome, category, kind), `user.name`, `source.domain`, `siem.*`. No source IPs, tailnet emails or raw messages |
+
+Elasticsearch applies all of this itself, so Kibana, the API and every
+query see the same limits. A stream the role can't read looks empty, or
+returns 403 when it's named directly. A document outside the role's query
+is not returned, and it isn't counted in aggregations either. A field
+outside the role's grant is missing from `_source`, can't be searched, and
+doesn't show up in Discover's field list. Document- and field-level
+security need more than the basic license. Setting `license = "trial"` in
+the config starts Elastic's 30-day trial. Once that runs out, those roles
+stop granting their indices, and the other roles keep working.
 
 A new user's password is generated once and kept on the server at
 `~/siem/secrets/users/<username>`, mode 600. A deploy never logs it. A

@@ -20,7 +20,8 @@ import sys
 import tomllib
 from pathlib import Path
 
-ROLES = {"siem_admin", "siem_analyst"}
+# Roles a person can be given: server/elasticsearch/roles.json, less the indexer's.
+ROLES = set(json.loads((Path(__file__).resolve().parent.parent / "server/elasticsearch/roles.json").read_text())) - {"siem_ingest"}
 NAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,62}$")
 MATCH = re.compile(r"^[A-Z_][A-Z0-9_]*=.+$")
 
@@ -56,6 +57,11 @@ def load_config(path: Path) -> dict:
     server.setdefault("kafka_port", 9094)
     server.setdefault("retention_days", 30)
     server.setdefault("kafka_retention_hours", 72)
+    # "basic" (free), or "trial": 30 days of every feature, which roles with
+    # document- or field-level security need.
+    server.setdefault("license", "basic")
+    if server["license"] not in ("basic", "trial"):
+        raise ConfigError('[server].license must be "basic" or "trial"')
 
     apps = cfg.get("apps") or {}
     for name, app in apps.items():

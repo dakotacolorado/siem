@@ -1,22 +1,194 @@
 {
   "siem_admin": {
     "description": "Runs the SIEM: every SIEM data stream, its ILM and templates, and all of Kibana.",
-    "cluster": ["monitor", "manage_ilm", "manage_index_templates", "manage_pipeline"],
-    "indices": [{"names": ["siem-*", ".ds-siem-*"], "privileges": ["all"]}],
-    "applications": [{"application": "kibana-.kibana", "privileges": ["all"], "resources": ["*"]}],
-    "metadata": {"managed_by": "dakotacolorado/siem"}
+    "cluster": [
+      "monitor",
+      "manage_ilm",
+      "manage_index_templates",
+      "manage_pipeline"
+    ],
+    "indices": [
+      {
+        "names": [
+          "siem-*",
+          ".ds-siem-*"
+        ],
+        "privileges": [
+          "all"
+        ]
+      }
+    ],
+    "applications": [
+      {
+        "application": "kibana-.kibana",
+        "privileges": [
+          "all"
+        ],
+        "resources": [
+          "*"
+        ]
+      }
+    ],
+    "metadata": {
+      "managed_by": "dakotacolorado/siem"
+    }
   },
   "siem_analyst": {
     "description": "Investigates: reads every SIEM data stream; read-only Kibana.",
-    "cluster": ["monitor"],
-    "indices": [{"names": ["siem-*", ".ds-siem-*"], "privileges": ["read", "view_index_metadata"]}],
-    "applications": [{"application": "kibana-.kibana", "privileges": ["read"], "resources": ["*"]}],
-    "metadata": {"managed_by": "dakotacolorado/siem"}
+    "cluster": [
+      "monitor"
+    ],
+    "indices": [
+      {
+        "names": [
+          "siem-*",
+          ".ds-siem-*"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      }
+    ],
+    "applications": [
+      {
+        "application": "kibana-.kibana",
+        "privileges": [
+          "read"
+        ],
+        "resources": [
+          "*"
+        ]
+      }
+    ],
+    "metadata": {
+      "managed_by": "dakotacolorado/siem"
+    }
   },
   "siem_ingest": {
     "description": "The indexer: appends to SIEM data streams, creating them on first write.",
-    "cluster": ["monitor"],
-    "indices": [{"names": ["siem-*"], "privileges": ["create_doc", "auto_configure", "view_index_metadata"]}],
-    "metadata": {"managed_by": "dakotacolorado/siem"}
+    "cluster": [
+      "monitor"
+    ],
+    "indices": [
+      {
+        "names": [
+          "siem-*"
+        ],
+        "privileges": [
+          "create_doc",
+          "auto_configure",
+          "view_index_metadata"
+        ]
+      }
+    ],
+    "metadata": {
+      "managed_by": "dakotacolorado/siem"
+    }
+  },
+  "jobber_product": {
+    "description": "Index-level example: the jobber product team. Every document and field of jobber's app streams, nothing else.",
+    "cluster": [],
+    "indices": [
+      {
+        "names": [
+          "siem-app.jobber",
+          "siem-app.jobber-host"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ]
+      }
+    ],
+    "applications": [
+      {
+        "application": "kibana-.kibana",
+        "privileges": [
+          "read"
+        ],
+        "resources": [
+          "*"
+        ]
+      }
+    ],
+    "metadata": {
+      "managed_by": "dakotacolorado/siem"
+    }
+  },
+  "jobber_ssh_support": {
+    "description": "Document- and field-level example: jobber's runner lines and SSH access events only, without identities' emails, IPs or raw messages.",
+    "cluster": [],
+    "indices": [
+      {
+        "names": [
+          "siem-app.jobber",
+          "siem-app.jobber-host"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ],
+        "query": {
+          "term": {
+            "siem.app": "jobber-host"
+          }
+        },
+        "field_security": {
+          "grant": [
+            "@timestamp",
+            "message",
+            "service.name",
+            "siem.host",
+            "siem.env",
+            "siem.app",
+            "siem.stream",
+            "log.syslog.appname"
+          ]
+        }
+      },
+      {
+        "names": [
+          "siem-fleet.access"
+        ],
+        "privileges": [
+          "read",
+          "view_index_metadata"
+        ],
+        "query": {
+          "prefix": {
+            "event.action": "ssh"
+          }
+        },
+        "field_security": {
+          "grant": [
+            "@timestamp",
+            "event.action",
+            "event.outcome",
+            "event.category",
+            "event.kind",
+            "user.name",
+            "source.domain",
+            "siem.host",
+            "siem.env",
+            "siem.stream"
+          ]
+        }
+      }
+    ],
+    "applications": [
+      {
+        "application": "kibana-.kibana",
+        "privileges": [
+          "read"
+        ],
+        "resources": [
+          "*"
+        ]
+      }
+    ],
+    "metadata": {
+      "managed_by": "dakotacolorado/siem"
+    }
   }
 }

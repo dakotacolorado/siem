@@ -89,6 +89,7 @@ def password(secrets_dir: Path, rel: str) -> str:
 
 
 def es_setup(es: Api, secrets_dir: Path, users: list[dict], server: dict) -> None:
+    license_setup(es, server.get("license", "basic"))
     es.call("PUT", "/_ilm/policy/siem-daily",
             load("ilm-siem-daily.json", {"RETENTION_DAYS": str(server.get("retention_days", 30))}))
     for c in ("siem@settings", "siem@mappings"):
@@ -118,6 +119,27 @@ def es_setup(es: Api, secrets_dir: Path, users: list[dict], server: dict) -> Non
             es.call("DELETE", f"/_security/user/{name}")
             (secrets_dir / "users" / name).unlink(missing_ok=True)
             print(f"es-setup: user {name} deleted (no longer in config)")
+
+
+def license_setup(es: Api, want: str) -> None:
+    """Document- and field-level security need more than the basic license:
+    with `license = "trial"` it starts Elastic's 30-day trial, once."""
+    _, b = es.call("GET", "/_license")
+    have = b["license"]["type"]
+    if want == "trial" and have == "basic":
+        _, t = es.call("GET", "/_license/trial_status")
+        if t.get("eligible_to_start_trial"):
+            es.call("POST", "/_license/start_trial?acknowledge=true")
+            print("es-setup: license basic -> trial (30 days)")
+            return
+        print("es-setup: warning: trial already used; roles with document/field security are inert on basic")
+        return
+    _, b = es.call("GET", "/_license")
+    lic = b["license"]
+    print(f"es-setup: license {lic['type']} ({lic['status']}" + (f", expires {lic['expiry_date']}" if lic.get("expiry_date") else "") + ")")
+    if lic["type"] == "basic" and any("query" in i or "field_security" in i
+                                     for r in load("roles.json").values() for i in r.get("indices", [])):
+        print("es-setup: warning: roles with document/field security need a trial or platinum license")
 
 
 def put_user(es: Api, name: str, pw: str | None, roles: list[str], full_name: str,

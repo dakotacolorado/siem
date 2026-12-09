@@ -80,6 +80,12 @@ class ConfigErrors(unittest.TestCase):
     def test_bad_role(self):
         self.check(self.BASE + '[[hosts]]\nname="h"\n[[users]]\nusername="u"\nroles=["root"]\n', "roles")
 
+    def test_roles_come_from_roles_json(self):
+        self.assertEqual(render.ROLES, {"siem_admin", "siem_analyst", "jobber_product", "jobber_ssh_support"})
+
+    def test_bad_license(self):
+        self.check('[server]\nhost="s"\ntailnet_fqdn="s.ts.net"\nlicense="gold"\n[[hosts]]\nname="h"\n', "license")
+
     def test_reserved_user(self):
         self.check(self.BASE + '[[hosts]]\nname="h"\n[[users]]\nusername="elastic"\nroles=["siem_admin"]\n', "elastic")
 

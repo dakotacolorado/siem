@@ -14,6 +14,9 @@ kafka_port = 9094
 retention_days = 30
 # Hours Kafka keeps events (replay window for the indexer).
 kafka_retention_hours = 72
+# "basic" (free) or "trial" (30 days of every feature: document- and
+# field-level security, which jobber_ssh_support uses).
+license = "basic"
 
 # One [apps.<name>] per application whose logs are collected; `match` is a
 # journald match (FIELD=value) selecting that app's lines.
@@ -37,7 +40,8 @@ name = "edge-1"
 env = "beta"
 apps = ["web"]
 
-# SIEM users (Elasticsearch native realm). Roles: siem_admin, siem_analyst.
+# SIEM users (Elasticsearch native realm). Roles: server/elasticsearch/roles.json
+# (siem_admin, siem_analyst, jobber_product, jobber_ssh_support).
 # A password is generated when a user is created and kept on the server in
 # ~/siem/secrets/users/<username>; a managed user removed here is deleted.
 [[users]]

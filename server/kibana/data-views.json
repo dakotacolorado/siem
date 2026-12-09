@@ -1,9 +1,42 @@
 [
-  {"id": "siem-fleet", "name": "SIEM: fleet (all)", "title": "siem-fleet.*"},
-  {"id": "siem-fleet-flow", "name": "SIEM: network flows", "title": "siem-fleet.flow"},
-  {"id": "siem-fleet-dns", "name": "SIEM: DNS", "title": "siem-fleet.dns"},
-  {"id": "siem-fleet-firewall", "name": "SIEM: firewall", "title": "siem-fleet.firewall"},
-  {"id": "siem-fleet-access", "name": "SIEM: host access", "title": "siem-fleet.access"},
-  {"id": "siem-fleet-process", "name": "SIEM: processes (who ran what)", "title": "siem-fleet.process"},
-  {"id": "siem-app", "name": "SIEM: application logs (all)", "title": "siem-app.*"}
+  {
+    "id": "siem-fleet",
+    "name": "SIEM: fleet (all)",
+    "title": "siem-fleet.*"
+  },
+  {
+    "id": "siem-fleet-flow",
+    "name": "SIEM: network flows",
+    "title": "siem-fleet.flow"
+  },
+  {
+    "id": "siem-fleet-dns",
+    "name": "SIEM: DNS",
+    "title": "siem-fleet.dns"
+  },
+  {
+    "id": "siem-fleet-firewall",
+    "name": "SIEM: firewall",
+    "title": "siem-fleet.firewall"
+  },
+  {
+    "id": "siem-fleet-access",
+    "name": "SIEM: host access",
+    "title": "siem-fleet.access"
+  },
+  {
+    "id": "siem-fleet-process",
+    "name": "SIEM: processes (who ran what)",
+    "title": "siem-fleet.process"
+  },
+  {
+    "id": "siem-app",
+    "name": "SIEM: application logs (all)",
+    "title": "siem-app.*"
+  },
+  {
+    "id": "siem-app-jobber",
+    "name": "SIEM: jobber (app logs)",
+    "title": "siem-app.jobber*"
+  }
 ]
