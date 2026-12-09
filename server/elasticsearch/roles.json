@@ -139,11 +139,11 @@
             "@timestamp",
             "message",
             "service.name",
+            "log.level",
             "siem.host",
             "siem.env",
             "siem.app",
-            "siem.stream",
-            "log.syslog.appname"
+            "siem.stream"
           ]
         }
       },

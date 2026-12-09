@@ -135,22 +135,52 @@ tests:
               assert_eq!(.user.effective.name, "root")
               assert_eq!(.process.command_line, "/usr/bin/id -u")
 
-  - name: app log -> app.<app>, JSON lifted
+  - name: app log -> app.<app>, reshaped to the app schema
     inputs:
       - insert_at: classify
-        type: log
-        log_fields:
-          topic: app.logs
-          partition: 0
-          offset: 10
-          fields.app: waypoint
-          message: '{"level":"info","msg":"listening"}'
+        type: vrl
+        source: |
+          . = {"topic": "app.logs", "partition": 0, "offset": 10, "@timestamp": "2026-12-09T00:00:00Z",
+               "message": "run 42c9: Report { state: Succeeded }",
+               "fields": {"app": "jobber-host"}, "siem": {"host": "h1", "env": "prod"},
+               "log": {"syslog": {"priority": 5, "appname": "jobber-host"}},
+               "process": {"pid": 12, "command_line": "/x"}, "journald": {"uid": 1000},
+               "agent": {"type": "filebeat"}, "input": {"type": "journald"}}
+    outputs:
+      - extract_from: classify
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.siem.stream, "app.jobber-host")
+              assert_eq!(.service.name, "jobber-host")
+              assert_eq!(.service.environment, "prod")
+              assert_eq!(.host.name, "h1")
+              assert_eq!(.log.level, "notice")
+              assert_eq!(.log.syslog.priority, 5)
+              assert_eq!(.process.pid, 12)
+              assert_eq!(.event.dataset, "app.jobber-host")
+              assert!(!exists(.journald))
+              assert!(!exists(.agent))
+              assert!(!exists(.process.command_line))
+              assert!(!exists(.fields))
+              assert!(!exists(.container))
+
+  - name: app JSON log -> app.json lifted, its own level wins
+    inputs:
+      - insert_at: classify
+        type: vrl
+        source: |
+          . = {"topic": "app.logs", "partition": 0, "offset": 11,
+               "message": "{\"level\":\"WARN\",\"msg\":\"listening\"}",
+               "fields": {"app": "waypoint"}, "siem": {"host": "h1", "env": "beta"},
+               "log": {"syslog": {"priority": 6}},
+               "container": {"name": "workplace-platform-waypoint", "id": "abc"}}
     outputs:
       - extract_from: classify
         conditions:
           - type: vrl
             source: |
               assert_eq!(.siem.stream, "app.waypoint")
-              assert_eq!(.service.name, "waypoint")
               assert_eq!(.app.json.msg, "listening")
-              assert!(!exists(.fields))
+              assert_eq!(.log.level, "warn")
+              assert_eq!(.container.name, "workplace-platform-waypoint")

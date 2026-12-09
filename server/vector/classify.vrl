@@ -133,15 +133,41 @@ if topic == "fleet.network" {
   }
 
 } else if topic == "app.logs" {
+  # Application logs have their own schema (component siem-app@mappings):
+  # the event is rebuilt with only those fields, whatever collected it.
   app = string(.siem.app) ?? "unknown"
   stream = "app." + app
-  .service.name = app
+  prio = to_int(.log.syslog.priority) ?? -1
+  levels = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
+  level = get(levels, [prio]) ?? null
+  priority = null
+  if prio >= 0 {
+    priority = prio
+  }
+  . = {
+    "@timestamp": ."@timestamp",
+    "message": msg,
+    "log": {"level": level, "syslog": {"priority": priority}},
+    "service": {"name": app, "environment": .siem.env},
+    "host": {"name": .siem.host},
+    "container": {"name": .container.name, "id": .container.id},
+    "process": {"pid": .process.pid},
+    "event": {"dataset": stream},
+    "siem": .siem,
+    "kafka": .kafka
+  }
   if starts_with(msg, "{") {
     j, err = parse_json(msg)
     if err == null && is_object(j) {
-      .app.json = j
+      .app = {"json": j}
+      # A level the app wrote itself wins over journald's priority.
+      lvl = string(j.level) ?? string(j.severity) ?? string(j.lvl) ?? ""
+      if lvl != "" {
+        .log.level = downcase(lvl)
+      }
     }
   }
+  . = compact(.)
 
 } else {
   abort

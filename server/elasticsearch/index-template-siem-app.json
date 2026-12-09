@@ -3,6 +3,5 @@
   "index_patterns": ["siem-app.*"],
   "data_stream": {},
   "priority": 500,
-  "composed_of": ["ecs@mappings", "siem@settings", "siem@mappings"],
-  "ignore_missing_component_templates": ["ecs@mappings"]
+  "composed_of": ["siem@settings", "siem@common", "siem-app@mappings"]
 }

@@ -1,0 +1,22 @@
+{
+  "_meta": {"managed_by": "dakotacolorado/siem", "description": "Application log schema: one shape for every app's lines, whatever collected them. The indexer reshapes app events to these fields; anything else stays in _source, unindexed."},
+  "template": {
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "log": {
+          "properties": {
+            "level": {"type": "keyword"},
+            "syslog": {"properties": {"priority": {"type": "short"}}}
+          }
+        },
+        "service": {"properties": {"name": {"type": "keyword"}, "environment": {"type": "keyword"}}},
+        "host": {"properties": {"name": {"type": "keyword"}}},
+        "container": {"properties": {"name": {"type": "keyword"}, "id": {"type": "keyword"}}},
+        "process": {"properties": {"pid": {"type": "long"}}},
+        "event": {"properties": {"dataset": {"type": "keyword"}}},
+        "app": {"properties": {"json": {"type": "flattened"}}}
+      }
+    }
+  }
+}

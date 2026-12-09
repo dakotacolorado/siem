@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import secrets as pysecrets
 import sys
@@ -88,14 +89,41 @@ def password(secrets_dir: Path, rel: str) -> str:
     return p.read_text().strip()
 
 
+COMPONENTS = ("siem@settings", "siem@common", "siem-fleet@mappings", "siem-app@mappings")
+# Each index template, by the data streams it makes.
+TEMPLATES = {"siem-fleet": "siem-fleet.*", "siem-app": "siem-app.*"}
+
+
+def templates(es: Api) -> None:
+    """Install the component and index templates. A mapping applies to a data
+    stream's next backing index, so a stream whose template changed is rolled
+    over at once: its schema changes now, not at midnight. A template carries
+    the hash of what it is made of in _meta.hash."""
+    comps = {c: load(f"component-{c}.json") for c in COMPONENTS}
+    for c, body in comps.items():
+        es.call("PUT", f"/_component_template/{c}", body)
+    for t, pattern in TEMPLATES.items():
+        body = load(f"index-template-{t}.json")
+        parts = [body] + [comps[c] for c in body["composed_of"] if c in comps]
+        digest = hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
+        body["_meta"]["hash"] = digest
+        s, cur = es.call("GET", f"/_index_template/{t}", ok=(200, 404))
+        old = (cur.get("index_templates") or [{}])[0].get("index_template", {}).get("_meta", {}).get("hash") if s == 200 else None
+        es.call("PUT", f"/_index_template/{t}", body)
+        if old != digest:
+            _, b = es.call("GET", f"/_data_stream/{pattern}", ok=(200, 404))
+            for ds in b.get("data_streams", []):
+                _, r = es.call("POST", f"/{ds['name']}/_rollover")
+                print(f"es-setup: template {t} changed: {ds['name']} -> {r.get('new_index')}")
+    # The single mappings component before fleet and app had their own.
+    es.call("DELETE", "/_component_template/siem@mappings", ok=(200, 404))
+
+
 def es_setup(es: Api, secrets_dir: Path, users: list[dict], server: dict) -> None:
     license_setup(es, server.get("license", "basic"))
     es.call("PUT", "/_ilm/policy/siem-daily",
             load("ilm-siem-daily.json", {"RETENTION_DAYS": str(server.get("retention_days", 30))}))
-    for c in ("siem@settings", "siem@mappings"):
-        es.call("PUT", f"/_component_template/{c}", load(f"component-{c}.json"))
-    for t in ("siem-fleet", "siem-app"):
-        es.call("PUT", f"/_index_template/{t}", load(f"index-template-{t}.json"))
+    templates(es)
     print("es-setup: ILM policy siem-daily, component and index templates")
 
     for name, role in load("roles.json").items():

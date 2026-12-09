@@ -1,0 +1,50 @@
+{
+  "_meta": {"managed_by": "dakotacolorado/siem", "description": "Fleet schema: ECS from the Beats (ecs@mappings maps the rest dynamically), with the fields the SIEM queries typed explicitly."},
+  "template": {
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "event": {
+          "properties": {
+            "kind": {"type": "keyword"},
+            "category": {"type": "keyword"},
+            "type": {"type": "keyword"},
+            "action": {"type": "keyword"},
+            "outcome": {"type": "keyword"},
+            "dataset": {"type": "keyword"},
+            "module": {"type": "keyword"}
+          }
+        },
+        "source": {"properties": {"ip": {"type": "ip"}, "port": {"type": "long"}, "domain": {"type": "keyword"}, "bytes": {"type": "long"}, "packets": {"type": "long"}}},
+        "destination": {"properties": {"ip": {"type": "ip"}, "port": {"type": "long"}, "domain": {"type": "keyword"}, "bytes": {"type": "long"}, "packets": {"type": "long"}}},
+        "network": {"properties": {"transport": {"type": "keyword"}, "protocol": {"type": "keyword"}, "direction": {"type": "keyword"}, "bytes": {"type": "long"}, "packets": {"type": "long"}, "community_id": {"type": "keyword"}}},
+        "observer": {"properties": {"ingress": {"properties": {"interface": {"properties": {"name": {"type": "keyword"}}}}}}},
+        "rule": {"properties": {"name": {"type": "keyword"}}},
+        "dns": {"properties": {"question": {"properties": {"name": {"type": "keyword"}, "type": {"type": "keyword"}}}, "response_code": {"type": "keyword"}}},
+        "user": {
+          "properties": {
+            "name": {"type": "keyword"},
+            "id": {"type": "keyword"},
+            "effective": {"properties": {"name": {"type": "keyword"}}},
+            "audit": {"properties": {"name": {"type": "keyword"}, "id": {"type": "keyword"}}}
+          }
+        },
+        "process": {
+          "properties": {
+            "name": {"type": "keyword"},
+            "executable": {"type": "keyword"},
+            "args": {"type": "keyword"},
+            "command_line": {"type": "wildcard"},
+            "working_directory": {"type": "keyword"},
+            "pid": {"type": "long"},
+            "parent": {"properties": {"pid": {"type": "long"}}}
+          }
+        },
+        "session": {"properties": {"id": {"type": "keyword"}}},
+        "tailscale": {"properties": {"user": {"type": "keyword"}}},
+        "journald": {"type": "flattened"},
+        "auditd": {"properties": {"data": {"type": "flattened"}, "paths": {"type": "flattened"}}}
+      }
+    }
+  }
+}

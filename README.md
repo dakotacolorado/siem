@@ -31,9 +31,20 @@ reachable only on the tailnet, and each person signs in with their own account.
 | `siem-fleet.process` | every `execve` by a person: by login uid (`user.audit`, kept through `sudo`) for logged-in sessions, and by uid ≥ 1000 for sessions that set none (Tailscale SSH, user services); `user.name`, `process.args`, cwd, parent | Auditbeat auditd, rule key `exec` |
 | `siem-app.<app>` | each application's log lines, JSON lines lifted into `app.json` (flattened) | Filebeat journald, matched per app |
 
-Each stream is an Elasticsearch data stream with index templates `siem-fleet`
-and `siem-app`. Both use `ecs@mappings` plus this repo's `siem@settings` and
-`siem@mappings` component templates. ILM policy `siem-daily` handles them:
+Each stream is an Elasticsearch data stream. Fleet streams and app streams
+have separate schemas, and both build on the same base components:
+
+| Component template | Used by | What it defines |
+|---|---|---|
+| `siem@settings` | both | 1 shard, no replicas, ILM `siem-daily`, `ignore_malformed` |
+| `siem@common` | both | `@timestamp`, `message`, `siem.*` (fleet host, env, app, stream, event id), `kafka.*` |
+| `siem-fleet@mappings` (+ `ecs@mappings`) | `siem-fleet.*` | **fleet schema**, ECS and dynamic. It explicitly types the fields we query: `event.*`, `source`/`destination` IP/port/bytes, `network.*`, `dns.question.*`, `user.*` (incl. `user.audit`), `process.*`, `tailscale.user`; `journald` and `auditd.data` are flattened |
+| `siem-app@mappings` | `siem-app.*` | **application log schema**, `dynamic: false`: `log.level`, `log.syslog.priority`, `service.name`/`environment`, `host.name`, `container.name`/`id`, `process.pid`, `event.dataset`, `app.json` (flattened). The indexer rebuilds every app event to exactly these fields. `log.level` comes from the app's own JSON `level` if it has one, else from journald's priority |
+
+Index templates `siem-fleet` and `siem-app` combine these components and record
+a hash of them. When a deploy changes that hash, it rolls over the streams
+that use the template, so the new schema applies from the next document. ILM
+policy `siem-daily` handles the indices:
 
 - **One index per day.** `siem-rollover.timer` rolls every `siem-*` stream at
   00:00 UTC, so each backing index (`.ds-siem-fleet.dns-2026.12.08-000002`)
